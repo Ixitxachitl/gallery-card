@@ -84,7 +84,7 @@ layout_gap: 8
 | `media_dir`          | string    | — *(required)*        | A Home Assistant **Media Source** root or subfolder. Examples: `media_source/snapshots`, `media_source/cameras/FrontDoor`.      |
 | `folder_pattern`     | string    | `MM-DD-YY`            | How to convert the selected date into a folder path. Tokens: `YYYY`, `YY`, `MM`, `DD`. Supports nested paths like `YYYY/MM/DD`. |
 | `file_pattern`       | regex str | `^(.+)$`              | **Caption regex** applied to the **full filename including extension**. Uses capture group 1.                                   |
-| `file_time_regex`    | regex str | `(\d{2}:\d{2}:\d{2})` | **Sorting regex** on the **full filename**. The first capture group becomes the descending sort key.                            |
+| `file_time_regex`    | regex str | `(\d{2}[:_\-]\d{2}[:_\-]\d{2})` | **Sorting regex** on the **full filename**. The first capture group becomes the descending sort key. The default matches `HH:MM:SS`, `HH_MM_SS` and `HH-MM-SS`. |
 | `thumb_height`       | number    | `72`                  | Thumbnail height in pixels.                                                                                                     |
 | `thumb_gap`          | number    | `1`                   | Gap (px) between thumbnails.                                                                                                    |
 | `preview_max_height` | number    | `480`                 | Max height (px) of the preview media.                         |
@@ -95,6 +95,35 @@ layout_gap: 8
 | `horizontal_layout`  | boolean   | `false`               | `true` = thumbnails left, preview right.                                                                                        |
 | `sidebar_width`      | number    | `146`                 | Width (px) of the left thumbnail column in horizontal layout.                                                                   |
 | `layout_gap`         | number    | `8`                   | Gap (px) between the thumb column and preview in horizontal layout.                                                             |
+| `max_items`          | number    | `1000`                | Show at most this many items per date, keeping the newest. `0` = unlimited.                                                     |
+| `page_size`          | number    | `200`                 | Thumbnails added to the strip per render chunk.                                                                                 |
+| `thumb_cache`        | boolean   | `true`                | Keep generated thumbnails in this browser so files are not downloaded again on later visits. See [Thumbnails](#thumbnails).     |
+
+---
+
+## Thumbnails
+
+Home Assistant has no thumbnail endpoint for local media, so the card has to download each file once to make its thumbnail. It then scales the picture (or a video frame) down to strip size and keeps only the small copy.
+
+* With `thumb_cache: true` (default) the small copies are stored in the browser (IndexedDB) for 30 days, up to 5000 thumbnails. Opening the gallery again downloads nothing for thumbnails that are already stored.
+* The **↻** button rebuilds the thumbnails for the selected date. Use it if a file was replaced under the same name.
+* The stored thumbnails stay on the device after you log out of Home Assistant. Set `thumb_cache: false` on shared computers; that also deletes what was stored.
+
+## Date picker
+
+The picker starts on today. While it is left on today it moves to the new day at midnight; once you pick another date it stays there until you pick today again. The card does not poll for new files: press **↻** to see media added since the last load.
+
+---
+
+## Signed URLs and `ip_ban_enabled`
+
+Home Assistant serves media through signed URLs that expire after 24 hours, and it counts every request with an expired or rejected signature as a failed login. With `ip_ban_enabled`, a gallery that reuses old URLs can therefore ban the device that is viewing it.
+
+The card guards against this:
+
+* Signed URLs are reused for a few hours at most, and the gallery reloads itself with new ones before the URLs on screen can expire (for example on a wall tablet that stays on the dashboard for days).
+* A URL that failed to load is never requested again.
+* After a reload, media is requested one file at a time until Home Assistant has accepted a request. If Home Assistant rejects one (HTTP 401/403), the card stops loading, shows a notice, and waits for you to press **↻**. That costs at most two failed requests, so keep `login_attempts_threshold` at 3 or higher.
 
 ---
 
